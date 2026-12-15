@@ -6,14 +6,22 @@
       "source_ai": "assets/templates/Voxbd news Ads 1.ai",
       "preview": "assets/templates/Voxbd news Ads 1-01.jpg",
       "svg": "assets/templates/renderable/template-1.svg",
-      "required_svg_ids": ["VOXBD_PHOTO", "VOXBD_HEADLINE", "VOXBD_DATE"],
-      "status": "awaiting_svg_export_and_layout_validation"
+      "required_svg_ids": [
+        "VOXBD_PHOTO",
+        "VOXBD_HEADLINE",
+        "VOXBD_DATE"
+      ],
+      "status": "prepared_svg_photo_frame_and_dynamic_text_pending_render_validation"
     },
     "template_2": {
       "source_ai": "assets/templates/Voxbd news Ads 2.ai",
       "preview": "assets/templates/Voxbd news Ads 1-02.jpg",
       "svg": "assets/templates/renderable/template-2.svg",
-      "required_svg_ids": ["VOXBD_PHOTO", "VOXBD_HEADLINE", "VOXBD_DATE"],
+      "required_svg_ids": [
+        "VOXBD_PHOTO",
+        "VOXBD_HEADLINE",
+        "VOXBD_DATE"
+      ],
       "status": "awaiting_svg_export_and_layout_validation"
     }
   },
