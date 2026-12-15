@@ -102,6 +102,26 @@ def main():
     if not page_id or not token:
         raise RuntimeError("Missing META_PAGE_ID or META_PAGE_ACCESS_TOKEN GitHub secrets.")
 
+    # Verify the Page token belongs to the configured Page before any publishing.
+    identity_response = requests.get(
+        f"https://graph.facebook.com/{GRAPH_VERSION}/me",
+        params={"fields": "id,name", "access_token": token},
+        timeout=30,
+    )
+    if not identity_response.ok:
+        raise RuntimeError(
+            f"Facebook token identity check failed ({identity_response.status_code}): "
+            f"{identity_response.text[:1000]}"
+        )
+    token_identity = identity_response.json()
+    token_page_id = str(token_identity.get("id", "")).strip()
+    if token_page_id != page_id:
+        raise RuntimeError(
+            "Facebook Page ID mismatch. META_PAGE_ID does not match the Page "
+            f"identified by META_PAGE_ACCESS_TOKEN. Configured Page ID: {page_id}; "
+            f"token Page ID: {token_page_id or "not returned"}. No post was published."
+        )
+    print(f"Facebook Page token verified for Page ID {page_id} ({token_identity.get("name", "Page")}).")
     config = json.loads(SOURCES.read_text(encoding="utf-8"))
     state = load_state()
     posted = set(state.get("posted_ids", []))
