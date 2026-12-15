@@ -143,43 +143,61 @@ def main():
         print("No new Bengali RSS story with an attached image. Nothing was published.")
         return
 
-    candidates.sort(key=lambda x: x["published"], reverse=True)
     today = datetime.now(TZ).date().isoformat()
     daily = state.setdefault("daily_categories", {})
     counts = daily.setdefault(today, {})
-    # Prefer the least-used category today; then the newest story in it.
+    # Prefer the least-used category today, then the newest story.
     candidates.sort(key=lambda x: (counts.get(x["category"], 0), -x["published"].timestamp()))
-    selected = candidates[0]
 
     OUT.mkdir(exist_ok=True)
     photo_path = OUT / "source-news-photo.jpg"
-    last_error = None
-    for image_url in selected["images"]:
-        try:
-            download_photo(image_url, photo_path)
-            break
-        except Exception as exc:
-            last_error = exc
-            photo_path.unlink(missing_ok=True)
-    else:
-        raise RuntimeError(f"Could not download a valid RSS image: {last_error}")
-
+    card_path = OUT / "voxbd-news-card.png"
     local_now = datetime.now(TZ)
     date_text = bengali_digits(local_now.strftime("%d-%m-%Y"))
-    card_path = OUT / "voxbd-news-card.png"
     import subprocess
-    subprocess.run([
-        sys.executable, str(ROOT / "src" / "render_card.py"),
-        "--template", "template_1",
-        "--headline", selected["title"],
-        "--date", date_text,
-        "--photo", str(photo_path),
-        "--output", str(card_path),
-    ], check=True)
 
-    with Image.open(card_path) as card:
-        if card.size != (1080, 1350):
-            raise RuntimeError(f"Unexpected card dimensions: {card.size}")
+    selected = None
+    last_errors = []
+    # If a story has no image, or every image URL is broken/unusable,
+    # immediately try the next news story. Never wait for an AI image.
+    for candidate in candidates:
+        usable_photo = False
+        for image_url in candidate["images"]:
+            try:
+                download_photo(image_url, photo_path)
+                usable_photo = True
+                break
+            except Exception as exc:
+                last_errors.append(f'{candidate["title"]}: image unavailable ({exc})')
+                photo_path.unlink(missing_ok=True)
+        if not usable_photo:
+            print(f'[SKIP] No usable photo for: {candidate["title"]}')
+            continue
+
+        try:
+            subprocess.run([
+                sys.executable, str(ROOT / "src" / "render_card.py"),
+                "--template", "template_1",
+                "--headline", candidate["title"],
+                "--date", date_text,
+                "--photo", str(photo_path),
+                "--output", str(card_path),
+            ], check=True, timeout=120)
+            with Image.open(card_path) as card:
+                if card.size != (1080, 1350):
+                    raise RuntimeError(f"Unexpected card dimensions: {card.size}")
+            selected = candidate
+            break
+        except Exception as exc:
+            last_errors.append(f'{candidate["title"]}: card render failed ({exc})')
+            card_path.unlink(missing_ok=True)
+            print(f'[SKIP] Could not render card for: {candidate["title"]}; trying next story.')
+
+    if selected is None:
+        print("No candidate had a usable photo and renderable card. No post was published.")
+        for error in last_errors[-10:]:
+            print(f"[WARN] {error}")
+        return
 
     # Facebook caption intentionally contains only the headline.
     endpoint = f"https://graph.facebook.com/{GRAPH_VERSION}/{page_id}/photos"
