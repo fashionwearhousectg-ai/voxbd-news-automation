@@ -3,8 +3,8 @@ name: VoxBD Auto News Photo-Card Publisher
 on:
   workflow_dispatch:
   schedule:
-    # GitHub cron is UTC. This runs every 2 hours at :17 Bangladesh time (06:17 through 04:17 next day).
-    - cron: "17 0,2,4,6,8,10,12,14,16,18,20,22 * * *"
+    # GitHub cron is UTC. Run once every hour; one successful photo-card per run.
+    - cron: "17 * * * *"
 
 permissions:
   contents: write
