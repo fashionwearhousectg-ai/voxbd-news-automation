@@ -1,48 +1,40 @@
 # VoxBD News card template setup
 
-## Current state
+## Template 1 — prepared from the supplied SVG
 
-The two original Illustrator files and their two JPG previews are stored in
-`assets/templates/`. The JPG named `Voxbd news Ads 1-02.jpg` is the preview
-for the second design, as confirmed by the project owner.
+The prepared render file is `assets/templates/renderable/template-1.svg`.
+It was generated from the original `assets/templates/Voxbd news Ads 1.svg`
+without changing the original SVG or AI master.
 
-GitHub Actions cannot run Adobe Illustrator. The original `.ai` files remain
-the editable masters; the cloud renderer uses SVG exports.
+Verified from the supplied SVG structure:
+- Photo area: the white rectangle at x=0, y=0, width=1080, height=770.29.
+- The white rectangle has been replaced in the prepared copy by an SVG image element with ID `VOXBD_PHOTO`.
+- The original `VOXBD_PHOTO` placeholder label has been removed from the prepared copy.
+- Headline and date text elements have IDs `VOXBD_HEADLINE` and `VOXBD_DATE`.
+- The image element uses centered `xMidYMid slice` cropping (cover behavior).
+- Existing artwork, decorative elements, logo paths, and the original master files are retained.
 
-## Prepare each SVG in Illustrator
+## Template 1 render test
 
-For each AI master:
+A manual GitHub Actions workflow named **Validate VoxBD Template 1 (no publishing)**
+creates a synthetic test photo, renders a Bengali test headline/date, verifies
+the PNG is 1080×1350, and uploads a preview artifact. It does not post to Facebook.
 
-1. Open the AI file in Adobe Illustrator.
-2. Keep the logo, background, brand elements and fixed decorations unchanged.
-3. Identify the existing photo frame and make sure it can be replaced by an SVG
-   image element. Give that image element the exact ID `VOXBD_PHOTO`.
-4. Give the headline text object the exact ID `VOXBD_HEADLINE`.
-5. Give the date/time text object the exact ID `VOXBD_DATE`.
-6. Keep these three objects editable and keep their visual styling.
-7. Export the complete artboard as SVG into `assets/templates/renderable/`:
-   - first design: `template-1.svg`
-   - second design: `template-2.svg`
+Run it from GitHub:
+1. Open the repository's **Actions** tab.
+2. Select **Validate VoxBD Template 1 (no publishing)**.
+3. Click **Run workflow**.
+4. Open the completed run and download the `voxbd-template-1-render-test` artifact.
 
-Do not convert the dynamic headline/date text to outlines. Static logo and
-decorative artwork may remain outlined. Ensure the photo placeholder is an
-SVG `image` element, not merely a rasterized preview.
+## Template 2
 
-## Render test (after SVGs are added)
-
-Install dependencies and run:
-
-```bash
-pip install -r requirements.txt
-python src/render_card.py --template template_1 --headline "পরীক্ষামূলক শিরোনাম" --date "১৫ ডিসেম্বর ২০২৬" --photo path/to/authorized-photo.jpg --output output/template-1-test.png
-```
-
-The renderer fails closed if an SVG or required element is missing. It only
-creates a local preview; it does not publish to Facebook.
+Template 2 has not been inspected or prepared yet. Do not assume its photo
+coordinates or object IDs match template 1. It remains disabled for rendering
+until its own SVG geometry and dynamic text elements are validated.
 
 ## Publishing safety
 
-Publishing remains disabled. A card may only move to the publishing stage
-after the news facts are verified, the photo's usage rights are confirmed,
-the rendered output is visually checked, and Meta Page credentials and
-permissions are configured securely.
+Publishing remains disabled. A card may only move to the publishing stage after
+the news facts are verified, the photo's usage rights are confirmed, the
+rendered output is visually checked, and Meta Page credentials and permissions
+are configured securely.
