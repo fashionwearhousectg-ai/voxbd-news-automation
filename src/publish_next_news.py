@@ -219,61 +219,37 @@ def main():
             print(f"[WARN] {error}")
         return
 
-    # Upload the rendered card as an unpublished Page photo, then create
-    # the actual Page Timeline post through /{page-id}/feed with attached_media.
-    # This explicitly creates a feed story instead of relying on /photos'
-    # single-photo publishing behavior.
+    # Publish the card as one native Page photo post.
+    # A single /photos request with published=true and message avoids the
+    # separate unpublished-photo + /feed attachment flow.
     photos_endpoint = f"https://graph.facebook.com/{GRAPH_VERSION}/{page_id}/photos"
     with card_path.open("rb") as photo:
-        upload_response = requests.post(
+        publish_response = requests.post(
             photos_endpoint,
             data={
-                "published": "false",
+                "published": "true",
+                "message": selected["title"],
                 "access_token": token,
             },
             files={"source": ("voxbd-news-card.png", photo, "image/png")},
             timeout=90,
         )
-    if not upload_response.ok:
-        raise RuntimeError(
-            f"Facebook unpublished photo upload failed ({upload_response.status_code}): "
-            f"{upload_response.text[:1000]}"
-        )
-    upload_result = upload_response.json()
-    photo_id = upload_result.get("id")
-    if not photo_id:
-        raise RuntimeError(
-            "Facebook unpublished photo upload did not return a photo ID: "
-            f"{upload_result}"
-        )
-
-    feed_endpoint = f"https://graph.facebook.com/{GRAPH_VERSION}/{page_id}/feed"
-    publish_response = requests.post(
-        feed_endpoint,
-        data={
-            "message": selected["title"],
-            "attached_media[0]": json.dumps({"media_fbid": photo_id}),
-            "published": "true",
-            "feed_story_visibility": "visible",
-            "access_token": token,
-        },
-        timeout=90,
-    )
     if not publish_response.ok:
         raise RuntimeError(
-            f"Facebook Page Feed publishing failed ({publish_response.status_code}): "
+            f"Facebook Page photo post failed ({publish_response.status_code}): "
             f"{publish_response.text[:1000]}"
         )
-    result = publish_response.json()
-    post_id = result.get("id")
-    if not post_id:
+    publish_result = publish_response.json()
+    photo_id = publish_result.get("id")
+    post_id = publish_result.get("post_id")
+    if not photo_id:
         raise RuntimeError(
-            "Facebook Page Feed publishing response did not include a Page post ID: "
-            f"{result}"
+            "Facebook Page photo publishing response did not include a photo ID: "
+            f"{publish_result}"
         )
 
-    # Record the story as used immediately after Facebook returns the Page post ID.
-    # This prevents duplicate publishing if the read-after-write check fails.
+    # Record the story as used immediately after Facebook confirms publication.
+    # This prevents duplicate publishing if post read-back is unavailable.
     posted.add(selected["id"])
     state["posted_ids"] = list(posted)[-1000:]
     counts[selected["category"]] = counts.get(selected["category"], 0) + 1
@@ -282,7 +258,14 @@ def main():
     STATE.parent.mkdir(parents=True, exist_ok=True)
     STATE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    # Verify the Page post object returned by the photo publishing endpoint.
+    if not post_id:
+        raise RuntimeError(
+            "Facebook accepted the Page photo upload but did not return post_id, "
+            "so the Timeline post could not be verified. "
+            f"Photo ID: {photo_id}; response: {publish_result}"
+        )
+
+    # Verify the native Page post returned by the /photos publishing endpoint.
     verify_response = requests.get(
         f"https://graph.facebook.com/{GRAPH_VERSION}/{post_id}",
         params={
