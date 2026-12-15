@@ -1,0 +1,56 @@
+name: Render real VoxBD news card (no publishing)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render-news-card:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Bengali fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-core
+      - name: Install renderer dependencies
+        run: pip install -r requirements.txt
+      - name: Download official press-release photo for preview only
+        run: |
+          mkdir -p output
+          curl --fail --location --retry 3 --max-time 45 \
+            "https://storage.googleapis.com/presidency.gov.mv/Photos/484005_0937e339-0_.jpeg" \
+            --output output/news-photo.jpg
+          file output/news-photo.jpg
+      - name: Render VoxBD template 1 card
+        run: |
+          python src/render_card.py \
+            --template template_1 \
+            --headline "ঢাবির সম্মানসূচক ডক্টরেট পেলেন মুইজ্জু" \
+            --date "১৫ ডিসেম্বর ২০২৬" \
+            --photo output/news-photo.jpg \
+            --output output/voxbd-news-card-2026-12-15.png
+      - name: Verify card dimensions
+        run: |
+          python - <<'PY'
+          from PIL import Image
+          image = Image.open("output/voxbd-news-card-2026-12-15.png")
+          assert image.size == (1080, 1350), image.size
+          print("PASS: real-news preview rendered at 1080x1350")
+          PY
+      - name: Upload preview artifact (no publishing)
+        uses: actions/upload-artifact@v4
+        with:
+          name: voxbd-real-news-card-preview
+          path: |
+            output/voxbd-news-card-2026-12-15.png
+            news/2026-12-15-du-muizzu.json
+          retention-days: 7
