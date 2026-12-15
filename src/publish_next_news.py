@@ -199,20 +199,46 @@ def main():
             print(f"[WARN] {error}")
         return
 
-    # Facebook caption intentionally contains only the headline.
-    endpoint = f"https://graph.facebook.com/{GRAPH_VERSION}/{page_id}/photos"
+    # Upload the image privately first, then explicitly create a Page Feed story.
+    # This ensures the photo is attached to a visible timeline post, not merely
+    # left as an item in the Page's photo gallery.
+    photos_endpoint = f"https://graph.facebook.com/{GRAPH_VERSION}/{page_id}/photos"
     with card_path.open("rb") as photo:
-        response = requests.post(
-            endpoint,
-            data={"caption": selected["title"], "access_token": token},
+        upload_response = requests.post(
+            photos_endpoint,
+            data={"published": "false", "access_token": token},
             files={"source": ("voxbd-news-card.png", photo, "image/png")},
             timeout=90,
         )
-    if not response.ok:
-        raise RuntimeError(f"Facebook photo publish failed ({response.status_code}): {response.text[:1000]}")
-    result = response.json()
+    if not upload_response.ok:
+        raise RuntimeError(
+            f"Facebook photo upload failed ({upload_response.status_code}): "
+            f"{upload_response.text[:1000]}"
+        )
+    photo_result = upload_response.json()
+    photo_id = photo_result.get("id")
+    if not photo_id:
+        raise RuntimeError(f"Facebook upload response did not include a photo ID: {photo_result}")
+
+    feed_endpoint = f"https://graph.facebook.com/{GRAPH_VERSION}/{page_id}/feed"
+    feed_response = requests.post(
+        feed_endpoint,
+        data={
+            "message": selected["title"],
+            "attached_media[0]": json.dumps({"media_fbid": photo_id}),
+            "published": "true",
+            "access_token": token,
+        },
+        timeout=90,
+    )
+    if not feed_response.ok:
+        raise RuntimeError(
+            f"Facebook Page Feed publish failed ({feed_response.status_code}): "
+            f"{feed_response.text[:1000]}"
+        )
+    result = feed_response.json()
     if not result.get("id"):
-        raise RuntimeError(f"Facebook response did not include a photo ID: {result}")
+        raise RuntimeError(f"Facebook Feed response did not include a Page Post ID: {result}")
 
     posted.add(selected["id"])
     state["posted_ids"] = list(posted)[-1000:]
@@ -224,7 +250,7 @@ def main():
     STATE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({
         "status": "published",
-        "photo_id": result["id"],
+        "photo_id": photo_id,\n        "page_post_id": result["id"],
         "headline": selected["title"],
         "source": selected["source"],
         "category": selected["category"],
