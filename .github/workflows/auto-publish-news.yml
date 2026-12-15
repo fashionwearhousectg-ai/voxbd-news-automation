@@ -1,0 +1,57 @@
+name: VoxBD Auto News Photo-Card Publisher
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 12 runs daily, every 2 hours, at minute 17 Bangladesh time.
+    - cron: "17 0,2,4,6,8,10,12,14,16,18,20,22 * * *"
+      timezone: "Asia/Dhaka"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: voxbd-auto-news-publisher
+  cancel-in-progress: false
+
+jobs:
+  publish-one-news:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository and dedupe history
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Bengali fonts and Inkscape
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-core fonts-noto-extra inkscape
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Collect, select, render and publish one unique story
+        env:
+          META_PAGE_ID: ${{ secrets.META_PAGE_ID }}
+          META_PAGE_ACCESS_TOKEN: ${{ secrets.META_PAGE_ACCESS_TOKEN }}
+        run: python src/publish_next_news.py
+
+      - name: Save deduplication history
+        if: success()
+        run: |
+          if git diff --quiet -- data/posted_news.json; then
+            echo "No new story was published; no history update."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/posted_news.json
+          git commit -m "Record VoxBD published news story"
+          git push
