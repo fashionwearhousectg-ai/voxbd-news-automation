@@ -39,10 +39,14 @@ def replace_text(element: ET.Element, value: str) -> None:
 
 
 def embed_photo(element: ET.Element, photo_path: Path) -> None:
+    if local_name(element.tag) != "image":
+        raise ValueError("VOXBD_PHOTO must identify an SVG image element, not text or a shape.")
     mime = mimetypes.guess_type(photo_path.name)[0] or "image/jpeg"
     encoded = base64.b64encode(photo_path.read_bytes()).decode("ascii")
     uri = f"data:{mime};base64,{encoded}"
-    # SVG 1.1 and SVG2 viewers use one of these href attributes.
+    # Keep the template's fixed photo-frame geometry and crop the photo to fill it.
+    # xMidYMid slice is equivalent to a centered cover crop.
+    element.set("preserveAspectRatio", "xMidYMid slice")
     element.set("href", uri)
     element.set("{http://www.w3.org/1999/xlink}href", uri)
 
