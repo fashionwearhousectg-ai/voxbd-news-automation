@@ -227,8 +227,6 @@ def main():
             "message": selected["title"],
             "attached_media[0]": json.dumps({"media_fbid": photo_id}),
             "published": "true",
-            "feed_story_visibility": "visible",
-            "is_hidden": "false",
             "access_token": token,
         },
         timeout=90,
