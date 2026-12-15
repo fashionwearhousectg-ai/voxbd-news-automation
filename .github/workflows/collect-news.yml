@@ -1,0 +1,33 @@
+name: Collect News (dry run)
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Every two hours; GitHub schedule uses UTC.
+    - cron: "17 */2 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Collect RSS leads (dry run only)
+        run: python src/collect_news.py
+      - name: Upload news queue
+        uses: actions/upload-artifact@v4
+        with:
+          name: voxbd-news-queue
+          path: data/news_queue.json
+          if-no-files-found: warn
+          retention-days: 7
