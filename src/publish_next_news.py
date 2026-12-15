@@ -53,9 +53,9 @@ def image_candidates(entry):
             urls.append(item.get("href", ""))
     for item in entry.get("content", []) or []:
         html = item.get("value", "")
-        urls.extend(re.findall(r'<img[^>]+src=["\\']([^"\\']+)', html, flags=re.I))
+        urls.extend(re.findall(r"<img[^>]+src=['\"]([^'\"]+)", html, flags=re.I))
     summary = entry.get("summary", "") or ""
-    urls.extend(re.findall(r'<img[^>]+src=["\\']([^"\\']+)', summary, flags=re.I))
+    urls.extend(re.findall(r"<img[^>]+src=['\"]([^'\"]+)", summary, flags=re.I))
     clean, seen = [], set()
     for url in urls:
         if url.startswith("http") and url not in seen:
