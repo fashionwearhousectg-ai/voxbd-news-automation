@@ -90,6 +90,10 @@ def download_photo(url, destination):
     with Image.open(destination) as im:
         if im.width < 500 or im.height < 300:
             raise ValueError("Image is too small for a news card.")
+        # Normalize every RSS image to a real JPEG because the renderer embeds
+        # the file according to its .jpg extension.
+        normalized = im.convert("RGB")
+        normalized.save(destination, format="JPEG", quality=92, optimize=True)
 
 
 def main():
