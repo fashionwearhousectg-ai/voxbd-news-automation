@@ -34,11 +34,38 @@ def find_by_id(root: ET.Element, element_id: str) -> ET.Element | None:
     return None
 
 
-def replace_text(element: ET.Element, value: str) -> None:
-    # Keep the SVG element's styling and geometry; replace only its text.
+def replace_text(element: ET.Element, value: str, *, centered: bool = False) -> None:
+    # Keep SVG styling while allowing Bengali headlines to wrap cleanly.
     for child in list(element):
         element.remove(child)
-    element.text = value
+    element.text = None
+    if not centered:
+        element.text = value
+        return
+
+    words = value.split()
+    lines: list[str] = []
+    current = ""
+    for word in words:
+        candidate = f"{current} {word}".strip()
+        if current and len(candidate) > 22:
+            lines.append(current)
+            current = word
+        else:
+            current = candidate
+    if current:
+        lines.append(current)
+
+    # Vertically balance up to three lines around the headline's center.
+    if len(lines) > 3:
+        lines = [" ".join(lines[:2]), " ".join(lines[2:])]
+    line_height = 68
+    first_y = -((len(lines) - 1) * line_height) / 2
+    for index, line in enumerate(lines):
+        span = ET.SubElement(element, "{http://www.w3.org/2000/svg}tspan")
+        span.set("x", "0")
+        span.set("y", f"{first_y + index * line_height:.1f}")
+        span.text = line
 
 
 def embed_photo(element: ET.Element, photo_path: Path) -> None:
@@ -88,7 +115,7 @@ def render(template_key: str, headline: str, date_text: str,
         raise ValueError("Template is missing required SVG IDs: " + ", ".join(missing))
 
     embed_photo(elements["photo"], photo_path)
-    replace_text(elements["headline"], headline)
+    replace_text(elements["headline"], headline, centered=True)
     replace_text(elements["date"], date_text)
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
