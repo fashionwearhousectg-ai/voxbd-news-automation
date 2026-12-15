@@ -227,6 +227,8 @@ def main():
             "message": selected["title"],
             "attached_media[0]": json.dumps({"media_fbid": photo_id}),
             "published": "true",
+            "feed_story_visibility": "visible",
+            "is_hidden": "false",
             "access_token": token,
         },
         timeout=90,
@@ -239,6 +241,27 @@ def main():
     result = feed_response.json()
     if not result.get("id"):
         raise RuntimeError(f"Facebook Feed response did not include a Page Post ID: {result}")
+
+    # Read back the created Page post and fail loudly if Facebook marks it hidden
+    # or unpublished. Hidden Page posts can appear in photo galleries while being
+    # absent from the Page timeline.
+    verify_response = requests.get(
+        f"https://graph.facebook.com/{GRAPH_VERSION}/{result['id']}",
+        params={
+            "fields": "id,is_published,is_hidden,feed_story_visibility,permalink_url",
+            "access_token": token,
+        },
+        timeout=30,
+    )
+    if not verify_response.ok:
+        raise RuntimeError(
+            f"Facebook post verification failed ({verify_response.status_code}): "
+            f"{verify_response.text[:1000]}"
+        )
+    post_status = verify_response.json()
+    if post_status.get("is_published") is False or post_status.get("is_hidden") is True:
+        raise RuntimeError(f"Facebook created the post but it is not timeline-visible: {post_status}")
+    print(json.dumps({"facebook_post_verification": post_status}, ensure_ascii=False))
 
     posted.add(selected["id"])
     state["posted_ids"] = list(posted)[-1000:]
