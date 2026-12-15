@@ -3,23 +3,87 @@
     {
       "name": "Prothom Alo",
       "feed_url": "https://www.prothomalo.com/feed/",
+      "category": "বাংলাদেশ",
       "enabled": true
     },
     {
       "name": "Jugantor",
       "feed_url": "https://www.jugantor.com/feed/rss.xml",
+      "category": "বাংলাদেশ",
       "enabled": true
     },
     {
       "name": "Kaler Kantho",
       "feed_url": "https://www.kalerkantho.com/rss.xml",
+      "category": "বাংলাদেশ",
       "enabled": true
     },
     {
       "name": "bdnews24.com",
       "feed_url": "https://bdnews24.com/?widgetName=rssfeed&widgetId=1150&getXmlFeed=true",
+      "category": "বাংলাদেশ",
+      "enabled": true
+    },
+    {
+      "name": "Bangla News 24",
+      "feed_url": "https://www.banglanews24.com/rss/rss.xml",
+      "category": "মিডিয়া ও বিনোদন",
+      "enabled": true
+    },
+    {
+      "name": "Jago News 24",
+      "feed_url": "https://www.jagonews24.com/rss/rss.xml",
+      "category": "বাংলাদেশ",
+      "enabled": true
+    },
+    {
+      "name": "Samakal",
+      "feed_url": "https://samakal.com/feed",
+      "category": "বাংলাদেশ",
+      "enabled": true
+    },
+    {
+      "name": "Dhaka Tribune",
+      "feed_url": "https://www.dhakatribune.com/feed",
+      "category": "আন্তর্জাতিক",
+      "enabled": true
+    },
+    {
+      "name": "The Business Standard",
+      "feed_url": "https://www.tbsnews.net/feed",
+      "category": "ব্যবসা ও অর্থনীতি",
+      "enabled": true
+    },
+    {
+      "name": "Daily Star Sports",
+      "feed_url": "https://www.thedailystar.net/sports/rss.xml",
+      "category": "খেলাধুলা",
+      "enabled": true
+    },
+    {
+      "name": "Daily Star Business",
+      "feed_url": "https://www.thedailystar.net/business/rss.xml",
+      "category": "ব্যবসা ও অর্থনীতি",
+      "enabled": true
+    },
+    {
+      "name": "Daily Star Entertainment",
+      "feed_url": "https://www.thedailystar.net/entertainment/rss.xml",
+      "category": "মিডিয়া ও বিনোদন",
+      "enabled": true
+    },
+    {
+      "name": "Prothom Alo Sports",
+      "feed_url": "https://www.prothomalo.com/sports/rss.xml",
+      "category": "খেলাধুলা",
+      "enabled": true
+    },
+    {
+      "name": "Prothom Alo Entertainment",
+      "feed_url": "https://www.prothomalo.com/entertainment/rss.xml",
+      "category": "মিডিয়া ও বিনোদন",
       "enabled": true
     }
   ],
-  "note": "Feed URLs are provisional. Validate feed availability, source terms, and image reuse permissions before production."
+  "note": "RSS availability, Bengali headline presence, and embedded image availability are checked at run time. Image reuse rights are not automatically verified; obtain publisher permission or use explicitly licensed images before enabling unattended public reposting."
 }
