@@ -1,0 +1,76 @@
+name: Publish verified VoxBD news (text only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_publish:
+        description: 'Choose PUBLISH_VERIFIED_NEWS to publish this news item'
+        required: true
+        type: choice
+        options:
+          - DO_NOT_PUBLISH
+          - PUBLISH_VERIFIED_NEWS
+
+permissions:
+  contents: read
+
+concurrency:
+  group: voxbd-news-2026-12-15-du-muizzu
+  cancel-in-progress: false
+
+jobs:
+  publish-news:
+    if: ${{ inputs.confirm_publish == 'PUBLISH_VERIFIED_NEWS' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate news and publish text post
+        env:
+          META_PAGE_ID: ${{ secrets.META_PAGE_ID }}
+          META_PAGE_ACCESS_TOKEN: ${{ secrets.META_PAGE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$META_PAGE_ID" ] || [ -z "$META_PAGE_ACCESS_TOKEN" ]; then
+            echo "Required GitHub secrets are missing."
+            exit 1
+          fi
+
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path("news/2026-12-15-du-muizzu.json")
+          data = json.loads(path.read_text(encoding="utf-8"))
+          assert data["id"] == "2026-12-15-du-muizzu-honorary-doctorate"
+          assert data["status"] == "verified_card_render_pending"
+          assert len(data["cross_check_sources"]) >= 2
+          assert data["photo"]["rights_status"].endswith("do not publish until rights are cleared")
+          headline = data["headline_bn"]
+          summary = data["summary_bn"]
+          date_label = data["date_label_bn"]
+          sources = [data["primary_source"], *data["cross_check_sources"]]
+          message = (
+              f"শিরোনাম: {headline}\n\n"
+              f"{summary}\n\n"
+              f"তারিখ: {date_label}\n\n"
+              "সূত্র:\n" + "\n".join(sources) +
+              "\n\nVoxBD News"
+          )
+          Path("/tmp/voxbd_post_message.txt").write_text(message, encoding="utf-8")
+          print("News metadata and independent source links validated.")
+          PY
+
+          MESSAGE="$(cat /tmp/voxbd_post_message.txt)"
+          response="$(curl --silent --show-error --fail-with-body \
+            --request POST \
+            "https://graph.facebook.com/v27.0/${META_PAGE_ID}/feed" \
+            --data-urlencode "message=${MESSAGE}" \
+            --data-urlencode "access_token=${META_PAGE_ACCESS_TOKEN}")"
+
+          echo "$response" | jq .
+          post_id="$(echo "$response" | jq -er '.id')"
+          echo "SUCCESS: Facebook accepted the verified text-only news post."
+          echo "Published post ID: $post_id"
