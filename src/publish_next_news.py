@@ -199,63 +199,49 @@ def main():
             print(f"[WARN] {error}")
         return
 
-    # Upload the image privately first, then explicitly create a Page Feed story.
-    # This ensures the photo is attached to a visible timeline post, not merely
-    # left as an item in the Page's photo gallery.
+    # Publish the finished card directly as a single-photo Page post.
+    # Meta documents POST /{page-id}/photos with published=true as a
+    # "Single Photo Page Post"; this avoids a separate unpublished-photo
+    # upload followed by an attached_media feed request.
     photos_endpoint = f"https://graph.facebook.com/{GRAPH_VERSION}/{page_id}/photos"
     with card_path.open("rb") as photo:
-        upload_response = requests.post(
+        publish_response = requests.post(
             photos_endpoint,
-            data={"published": "false", "access_token": token},
+            data={
+                "caption": selected["title"],
+                "published": "true",
+                "access_token": token,
+            },
             files={"source": ("voxbd-news-card.png", photo, "image/png")},
             timeout=90,
         )
-    if not upload_response.ok:
+    if not publish_response.ok:
         raise RuntimeError(
-            f"Facebook photo upload failed ({upload_response.status_code}): "
-            f"{upload_response.text[:1000]}"
+            f"Facebook Page photo post failed ({publish_response.status_code}): "
+            f"{publish_response.text[:1000]}"
         )
-    photo_result = upload_response.json()
-    photo_id = photo_result.get("id")
-    if not photo_id:
-        raise RuntimeError(f"Facebook upload response did not include a photo ID: {photo_result}")
-
-    feed_endpoint = f"https://graph.facebook.com/{GRAPH_VERSION}/{page_id}/feed"
-    feed_response = requests.post(
-        feed_endpoint,
-        data={
-            "message": selected["title"],
-            "attached_media[0]": json.dumps({"media_fbid": photo_id}),
-            "published": "true",
-            "access_token": token,
-        },
-        timeout=90,
-    )
-    if not feed_response.ok:
+    result = publish_response.json()
+    photo_id = result.get("id")
+    post_id = result.get("post_id")
+    if not photo_id or not post_id:
         raise RuntimeError(
-            f"Facebook Page Feed publish failed ({feed_response.status_code}): "
-            f"{feed_response.text[:1000]}"
+            "Facebook photo publishing response did not include both photo ID and Page post ID: "
+            f"{result}"
         )
-    result = feed_response.json()
-    if not result.get("id"):
-        raise RuntimeError(f"Facebook Feed response did not include a Page Post ID: {result}")
 
-    # Record the story as used immediately after Facebook returns a Page Post ID.
-    # Verification can fail independently; do not publish the same story again on retry.
+    # Record the story as used immediately after Facebook returns the Page post ID.
+    # This prevents duplicate publishing if the read-after-write check fails.
     posted.add(selected["id"])
     state["posted_ids"] = list(posted)[-1000:]
     counts[selected["category"]] = counts.get(selected["category"], 0) + 1
-    # Keep only the latest 8 daily category buckets.
     for old_day in sorted(daily)[:-8]:
         daily.pop(old_day, None)
     STATE.parent.mkdir(parents=True, exist_ok=True)
     STATE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    # Read back the created Page post and fail loudly if Facebook marks it hidden
-    # or unpublished. Hidden Page posts can appear in photo galleries while being
-    # absent from the Page timeline.
+    # Verify the Page post object returned by the photo publishing endpoint.
     verify_response = requests.get(
-        f"https://graph.facebook.com/{GRAPH_VERSION}/{result['id']}",
+        f"https://graph.facebook.com/{GRAPH_VERSION}/{post_id}",
         params={
             "fields": "id,is_published,is_hidden,permalink_url",
             "access_token": token,
@@ -264,18 +250,24 @@ def main():
     )
     if not verify_response.ok:
         raise RuntimeError(
-            f"Facebook post verification failed ({verify_response.status_code}): "
+            f"Facebook Page post read-back failed ({verify_response.status_code}): "
             f"{verify_response.text[:1000]}"
         )
     post_status = verify_response.json()
     if post_status.get("is_published") is False or post_status.get("is_hidden") is True:
-        raise RuntimeError(f"Facebook created the post but it is not timeline-visible: {post_status}")
-    print(json.dumps({"facebook_post_verification": post_status}, ensure_ascii=False))
+        raise RuntimeError(f"Facebook created a post that is unpublished or hidden: {post_status}")
+    if not post_status.get("permalink_url"):
+        raise RuntimeError(
+            "Facebook returned the post but did not provide a permalink URL; "
+            f"read-back result: {post_status}"
+        )
 
     print(json.dumps({
         "status": "published",
         "photo_id": photo_id,
-        "page_post_id": result["id"],
+        "page_post_id": post_id,
+        "permalink_url": post_status["permalink_url"],
+        "facebook_post_verification": post_status,
         "headline": selected["title"],
         "source": selected["source"],
         "category": selected["category"],
