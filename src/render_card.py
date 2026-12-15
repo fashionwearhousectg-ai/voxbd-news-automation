@@ -35,7 +35,8 @@ def find_by_id(root: ET.Element, element_id: str) -> ET.Element | None:
 
 
 def replace_text(element: ET.Element, value: str, *, centered: bool = False) -> None:
-    # Keep SVG styling while wrapping Bengali headlines into readable lines.
+    # Preserve the template's original 58px headline size. To prevent
+    # clipping, wrap into at most four lines and shorten only the tail.
     for child in list(element):
         element.remove(child)
     element.text = None
@@ -46,7 +47,7 @@ def replace_text(element: ET.Element, value: str, *, centered: bool = False) -> 
     words = value.split()
     lines: list[str] = []
     current = ""
-    max_chars = 20
+    max_chars = 18
     for word in words:
         candidate = f"{current} {word}".strip()
         if current and len(candidate) > max_chars:
@@ -57,32 +58,23 @@ def replace_text(element: ET.Element, value: str, *, centered: bool = False) -> 
     if current:
         lines.append(current)
 
-    # Very long headlines get a smaller font rather than being merged into
-    # two over-wide lines that can be clipped by the card edges.
-    if len(lines) > 6:
-        max_chars = 24
-        lines = []
-        current = ""
-        for word in words:
-            candidate = f"{current} {word}".strip()
-            if current and len(candidate) > max_chars:
-                lines.append(current)
-                current = word
-            else:
-                current = candidate
-        if current:
-            lines.append(current)
+    if len(lines) > 4:
+        lines = lines[:4]
+        last = lines[-1]
+        while len(last) > 14 and " " in last:
+            last = last.rsplit(" ", 1)[0]
+        lines[-1] = last.rstrip(" ।,;:") + "…"
 
-    line_count = len(lines)
-    font_size = 58 if line_count <= 3 else 50 if line_count == 4 else 44 if line_count == 5 else 40
-    line_height = round(font_size * 1.25)
+    font_size = 58
+    line_height = 70
     element.set("style", f"font-size:{font_size}px")
-    first_y = -((line_count - 1) * line_height) / 2
+    first_y = -((len(lines) - 1) * line_height) / 2
     for index, line in enumerate(lines):
         span = ET.SubElement(element, "{http://www.w3.org/2000/svg}tspan")
         span.set("x", "0")
         span.set("y", f"{first_y + index * line_height:.1f}")
         span.text = line
+
 
 def embed_photo(element: ET.Element, photo_path: Path) -> None:
     if local_name(element.tag) != "image":
