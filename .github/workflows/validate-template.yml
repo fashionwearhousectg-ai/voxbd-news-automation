@@ -1,0 +1,49 @@
+name: Validate VoxBD Template 1 (no publishing)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Bengali fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-core
+      - name: Install renderer dependencies
+        run: pip install -r requirements.txt
+      - name: Create synthetic test photo
+        run: python src/create_test_photo.py
+      - name: Render template 1 preview
+        run: |
+          python src/render_card.py \
+            --template template_1 \
+            --headline "পরীক্ষামূলক সংবাদ শিরোনাম" \
+            --date "১৫ ডিসেম্বর ২০২৬" \
+            --photo output/test-photo.jpg \
+            --output output/template-1-test.png
+      - name: Verify PNG dimensions
+        run: |
+          python - <<'PY'
+          from PIL import Image
+          image = Image.open("output/template-1-test.png")
+          assert image.size == (1080, 1350), image.size
+          print("PASS: template 1 rendered at 1080x1350")
+          PY
+      - name: Upload preview (test image only)
+        uses: actions/upload-artifact@v4
+        with:
+          name: voxbd-template-1-render-test
+          path: output/template-1-test.png
+          retention-days: 7
