@@ -242,13 +242,24 @@ def main():
     if not result.get("id"):
         raise RuntimeError(f"Facebook Feed response did not include a Page Post ID: {result}")
 
+    # Record the story as used immediately after Facebook returns a Page Post ID.
+    # Verification can fail independently; do not publish the same story again on retry.
+    posted.add(selected["id"])
+    state["posted_ids"] = list(posted)[-1000:]
+    counts[selected["category"]] = counts.get(selected["category"], 0) + 1
+    # Keep only the latest 8 daily category buckets.
+    for old_day in sorted(daily)[:-8]:
+        daily.pop(old_day, None)
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    STATE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+
     # Read back the created Page post and fail loudly if Facebook marks it hidden
     # or unpublished. Hidden Page posts can appear in photo galleries while being
     # absent from the Page timeline.
     verify_response = requests.get(
         f"https://graph.facebook.com/{GRAPH_VERSION}/{result['id']}",
         params={
-            "fields": "id,is_published,is_hidden,feed_story_visibility,permalink_url",
+            "fields": "id,is_published,is_hidden,permalink_url",
             "access_token": token,
         },
         timeout=30,
@@ -263,14 +274,6 @@ def main():
         raise RuntimeError(f"Facebook created the post but it is not timeline-visible: {post_status}")
     print(json.dumps({"facebook_post_verification": post_status}, ensure_ascii=False))
 
-    posted.add(selected["id"])
-    state["posted_ids"] = list(posted)[-1000:]
-    counts[selected["category"]] = counts.get(selected["category"], 0) + 1
-    # Keep only the latest 8 daily category buckets.
-    for old_day in sorted(daily)[:-8]:
-        daily.pop(old_day, None)
-    STATE.parent.mkdir(parents=True, exist_ok=True)
-    STATE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({
         "status": "published",
         "photo_id": photo_id,
