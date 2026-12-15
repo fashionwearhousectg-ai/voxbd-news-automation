@@ -1,0 +1,49 @@
+name: Publish one VoxBD text-only test post
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_publish:
+        description: 'Select PUBLISH_TEST_POST to publish the single test message'
+        required: true
+        type: choice
+        options:
+          - DO_NOT_PUBLISH
+          - PUBLISH_TEST_POST
+
+permissions:
+  contents: read
+
+concurrency:
+  group: voxbd-text-only-test-post
+  cancel-in-progress: false
+
+jobs:
+  publish-test-post:
+    if: ${{ inputs.confirm_publish == 'PUBLISH_TEST_POST' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Publish one text-only test post to the configured Page
+        env:
+          META_PAGE_ID: ${{ secrets.META_PAGE_ID }}
+          META_PAGE_ACCESS_TOKEN: ${{ secrets.META_PAGE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$META_PAGE_ID" ] || [ -z "$META_PAGE_ACCESS_TOKEN" ]; then
+            echo "Required GitHub secrets are missing."
+            exit 1
+          fi
+
+          message="VoxBD News Automation-এর পরীক্ষামূলক পোস্ট। এটি Facebook Page-এর স্বয়ংক্রিয় প্রকাশ-সংযোগ যাচাইয়ের জন্য প্রকাশ করা হয়েছে।"
+
+          response="$(curl --silent --show-error --fail-with-body \
+            --request POST \
+            "https://graph.facebook.com/v27.0/${META_PAGE_ID}/feed" \
+            --data-urlencode "message=${message}" \
+            --data-urlencode "access_token=${META_PAGE_ACCESS_TOKEN}")"
+
+          echo "$response" | jq .
+          post_id="$(echo "$response" | jq -er '.id')"
+          echo "SUCCESS: Facebook accepted the text-only test post."
+          echo "Published post ID: $post_id"
