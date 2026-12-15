@@ -119,9 +119,9 @@ def main():
         raise RuntimeError(
             "Facebook Page ID mismatch. META_PAGE_ID does not match the Page "
             f"identified by META_PAGE_ACCESS_TOKEN. Configured Page ID: {page_id}; "
-            f"token Page ID: {token_page_id or "not returned"}. No post was published."
+            f"token Page ID: {token_page_id or 'not returned'}. No post was published."
         )
-    print(f"Facebook Page token verified for Page ID {page_id} ({token_identity.get("name", "Page")}).")
+    print(f"Facebook Page token verified for Page ID {page_id} ({token_identity.get('name', 'Page')}).")
     config = json.loads(SOURCES.read_text(encoding="utf-8"))
     state = load_state()
     posted = set(state.get("posted_ids", []))
