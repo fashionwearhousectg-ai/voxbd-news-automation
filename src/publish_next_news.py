@@ -286,7 +286,7 @@ def main():
     verify_response = requests.get(
         f"https://graph.facebook.com/{GRAPH_VERSION}/{post_id}",
         params={
-            "fields": "id,is_published,is_hidden,feed_story_visibility,from,permalink_url",
+            "fields": "id,is_published,is_hidden,from,permalink_url",
             "access_token": token,
         },
         timeout=30,
