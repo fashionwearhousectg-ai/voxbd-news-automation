@@ -199,33 +199,55 @@ def main():
             print(f"[WARN] {error}")
         return
 
-    # Publish the finished card directly as a single-photo Page post.
-    # Meta documents POST /{page-id}/photos with published=true as a
-    # "Single Photo Page Post"; this avoids a separate unpublished-photo
-    # upload followed by an attached_media feed request.
+    # Upload the rendered card as an unpublished Page photo, then create
+    # the actual Page Timeline post through /{page-id}/feed with attached_media.
+    # This explicitly creates a feed story instead of relying on /photos'
+    # single-photo publishing behavior.
     photos_endpoint = f"https://graph.facebook.com/{GRAPH_VERSION}/{page_id}/photos"
     with card_path.open("rb") as photo:
-        publish_response = requests.post(
+        upload_response = requests.post(
             photos_endpoint,
             data={
-                "caption": selected["title"],
-                "published": "true",
+                "published": "false",
                 "access_token": token,
             },
             files={"source": ("voxbd-news-card.png", photo, "image/png")},
             timeout=90,
         )
+    if not upload_response.ok:
+        raise RuntimeError(
+            f"Facebook unpublished photo upload failed ({upload_response.status_code}): "
+            f"{upload_response.text[:1000]}"
+        )
+    upload_result = upload_response.json()
+    photo_id = upload_result.get("id")
+    if not photo_id:
+        raise RuntimeError(
+            "Facebook unpublished photo upload did not return a photo ID: "
+            f"{upload_result}"
+        )
+
+    feed_endpoint = f"https://graph.facebook.com/{GRAPH_VERSION}/{page_id}/feed"
+    publish_response = requests.post(
+        feed_endpoint,
+        data={
+            "message": selected["title"],
+            "attached_media[0]": json.dumps({"media_fbid": photo_id}),
+            "published": "true",
+            "access_token": token,
+        },
+        timeout=90,
+    )
     if not publish_response.ok:
         raise RuntimeError(
-            f"Facebook Page photo post failed ({publish_response.status_code}): "
+            f"Facebook Page Feed publishing failed ({publish_response.status_code}): "
             f"{publish_response.text[:1000]}"
         )
     result = publish_response.json()
-    photo_id = result.get("id")
-    post_id = result.get("post_id")
-    if not photo_id or not post_id:
+    post_id = result.get("id")
+    if not post_id:
         raise RuntimeError(
-            "Facebook photo publishing response did not include both photo ID and Page post ID: "
+            "Facebook Page Feed publishing response did not include a Page post ID: "
             f"{result}"
         )
 
