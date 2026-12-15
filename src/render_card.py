@@ -11,6 +11,9 @@ import base64
 import json
 import mimetypes
 import re
+import shutil
+import subprocess
+import tempfile
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -90,7 +93,28 @@ def render(template_key: str, headline: str, date_text: str,
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     svg_bytes = ET.tostring(root, encoding="utf-8", xml_declaration=True)
-    cairosvg.svg2png(bytestring=svg_bytes, write_to=str(output_path), output_width=1080)
+
+    # CairoSVG's basic text renderer does not perform full complex-script
+    # shaping. Bengali conjuncts/vowel signs can therefore appear as boxes.
+    # Prefer Inkscape (Pango/HarfBuzz shaping) for Bengali text rendering.
+    inkscape = shutil.which("inkscape")
+    if inkscape:
+        with tempfile.NamedTemporaryFile(suffix=".svg", delete=False) as tmp:
+            tmp.write(svg_bytes)
+            temp_svg = Path(tmp.name)
+        try:
+            subprocess.run(
+                [inkscape, str(temp_svg), "--export-filename", str(output_path),
+                 "--export-width=1080"],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+        finally:
+            temp_svg.unlink(missing_ok=True)
+    else:
+        # Local fallback; install Inkscape for correct Bengali shaping.
+        cairosvg.svg2png(bytestring=svg_bytes, write_to=str(output_path), output_width=1080)
     print(f"Rendered preview: {output_path}")
 
 
