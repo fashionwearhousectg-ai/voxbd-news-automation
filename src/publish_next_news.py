@@ -250,7 +250,8 @@ def main():
     STATE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({
         "status": "published",
-        "photo_id": photo_id,\n        "page_post_id": result["id"],
+        "photo_id": photo_id,
+        "page_post_id": result["id"],
         "headline": selected["title"],
         "source": selected["source"],
         "category": selected["category"],
