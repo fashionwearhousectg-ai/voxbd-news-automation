@@ -254,6 +254,7 @@ def main():
             "message": selected["title"],
             "attached_media[0]": json.dumps({"media_fbid": photo_id}),
             "published": "true",
+            "feed_story_visibility": "visible",
             "access_token": token,
         },
         timeout=90,
@@ -285,7 +286,7 @@ def main():
     verify_response = requests.get(
         f"https://graph.facebook.com/{GRAPH_VERSION}/{post_id}",
         params={
-            "fields": "id,is_published,is_hidden,permalink_url",
+            "fields": "id,is_published,is_hidden,feed_story_visibility,from,permalink_url",
             "access_token": token,
         },
         timeout=30,
