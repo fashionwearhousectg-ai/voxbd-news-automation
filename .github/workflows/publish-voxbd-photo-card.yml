@@ -1,0 +1,103 @@
+name: Publish VoxBD photo-card news to Facebook
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_publish:
+        description: 'Publish this single prepared photo-card to the VoxBD Facebook Page'
+        required: true
+        type: choice
+        options:
+          - DO_NOT_PUBLISH
+          - PUBLISH_PHOTO_CARD
+
+permissions:
+  contents: read
+
+concurrency:
+  group: voxbd-photo-card-2026-12-15-muizzu
+  cancel-in-progress: false
+
+jobs:
+  render-and-publish:
+    if: ${{ inputs.confirm_publish == 'PUBLISH_PHOTO_CARD' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python and Bengali fonts
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Inkscape and fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-core fonts-noto-extra inkscape
+          pip install -r requirements.txt
+
+      - name: Download CC BY 4.0 portrait
+        run: |
+          mkdir -p output
+          curl --fail --location --retry 3 --max-time 45 \
+            "https://commons.wikimedia.org/wiki/Special:FilePath/President%20Dr.%20Mohamed%20Muizzu.jpg" \
+            --output output/muizzu-cc-by.jpg
+          file output/muizzu-cc-by.jpg
+          python - <<'PY'
+          from PIL import Image
+          im = Image.open("output/muizzu-cc-by.jpg")
+          im.verify()
+          print("CC BY 4.0 portrait downloaded and image file validated.")
+          PY
+
+      - name: Render the approved VoxBD photo-card template
+        run: |
+          python src/render_card.py \
+            --template template_1 \
+            --headline "ঢাবির সম্মানসূচক ডক্টরেট পেলেন মুইজ্জু" \
+            --date "১৫ ডিসেম্বর ২০২৬" \
+            --photo output/muizzu-cc-by.jpg \
+            --output output/voxbd-muizzu-news-card.png
+          python - <<'PY'
+          from PIL import Image
+          im = Image.open("output/voxbd-muizzu-news-card.png")
+          assert im.size == (1080, 1350), im.size
+          print("VoxBD card rendered successfully: 1080x1350.")
+          PY
+
+      - name: Publish photo-card only (no news-portal links)
+        env:
+          META_PAGE_ID: ${{ secrets.META_PAGE_ID }}
+          META_PAGE_ACCESS_TOKEN: ${{ secrets.META_PAGE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$META_PAGE_ID"
+          test -n "$META_PAGE_ACCESS_TOKEN"
+
+          CAPTION="ঢাকা বিশ্ববিদ্যালয়ের বিশেষ সমাবর্তনে মালদ্বীপের রাষ্ট্রপতি ড. মোহাম্মদ মুইজ্জুকে সম্মানসূচক Doctor of Laws ডিগ্রি দেওয়া হয়েছে।
+
+          ছবি: The President's Office, Maldives (CC BY 4.0), Wikimedia Commons. ছবিটি VoxBD ফটোকার্ডে ক্রপ ও বিন্যাস করা হয়েছে।
+          লাইসেন্স: https://creativecommons.org/licenses/by/4.0/"
+
+          response="$(curl --silent --show-error --fail-with-body \
+            --request POST \
+            "https://graph.facebook.com/v27.0/${META_PAGE_ID}/photos" \
+            --form "source=@output/voxbd-muizzu-news-card.png;type=image/png" \
+            --form-string "caption=${CAPTION}" \
+            --form-string "access_token=${META_PAGE_ACCESS_TOKEN}")"
+
+          echo "$response" | jq .
+          photo_id="$(echo "$response" | jq -er '.id')"
+          echo "SUCCESS: Facebook accepted the VoxBD photo-card."
+          echo "Published photo ID: $photo_id"
+
+      - name: Save rendered card as workflow artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: voxbd-muizzu-published-card
+          path: output/voxbd-muizzu-news-card.png
+          if-no-files-found: ignore
+          retention-days: 7
