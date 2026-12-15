@@ -2,9 +2,6 @@ name: VoxBD Auto News Photo-Card Publisher
 
 on:
   workflow_dispatch:
-  schedule:
-    # GitHub cron is UTC. Run once every hour; one successful photo-card per run.
-    - cron: "17 * * * *"
 
 permissions:
   contents: write
