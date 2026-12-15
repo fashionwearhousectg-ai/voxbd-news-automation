@@ -1,0 +1,30 @@
+name: Test Meta Page Connection
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-page-connection:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify Page access token (read-only)
+        env:
+          META_PAGE_ID: ${{ secrets.META_PAGE_ID }}
+          META_PAGE_ACCESS_TOKEN: ${{ secrets.META_PAGE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$META_PAGE_ID" ] || [ -z "$META_PAGE_ACCESS_TOKEN" ]; then
+            echo "Required GitHub secrets are missing."
+            exit 1
+          fi
+          response="$(curl --silent --show-error --fail-with-body --get \
+            "https://graph.facebook.com/v27.0/${META_PAGE_ID}" \
+            --data-urlencode "fields=id,name" \
+            --data-urlencode "access_token=${META_PAGE_ACCESS_TOKEN}")"
+          echo "$response" | jq .
+          echo "$response" | jq -e --arg expected "$META_PAGE_ID" '.id == $expected and (.name | length > 0)' >/dev/null
+          echo "Meta Page connection test passed. No post was published."
