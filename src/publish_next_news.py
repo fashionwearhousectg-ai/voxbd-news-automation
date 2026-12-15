@@ -228,7 +228,7 @@ def main():
             photos_endpoint,
             data={
                 "published": "true",
-                "message": selected["title"],
+                "caption": selected["title"],
                 "access_token": token,
             },
             files={"source": ("voxbd-news-card.png", photo, "image/png")},
