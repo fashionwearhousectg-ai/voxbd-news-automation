@@ -1,10 +1,7 @@
-name: Collect News (dry run)
+name: Collect News (manual diagnostic only)
 
 on:
   workflow_dispatch:
-  schedule:
-    # Every two hours; GitHub schedule uses UTC.
-    - cron: "17 */2 * * *"
 
 permissions:
   contents: read
@@ -22,7 +19,7 @@ jobs:
           python-version: "3.11"
       - name: Install dependencies
         run: pip install -r requirements.txt
-      - name: Collect RSS leads (dry run only)
+      - name: Collect RSS leads (diagnostic only)
         run: python src/collect_news.py
       - name: Upload news queue
         uses: actions/upload-artifact@v4
