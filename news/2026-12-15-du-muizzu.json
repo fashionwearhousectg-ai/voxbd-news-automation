@@ -1,6 +1,6 @@
 {
   "id": "2026-12-15-du-muizzu-honorary-doctorate",
-  "status": "verified_card_render_pending",
+  "status": "card_ready_to_publish",
   "published_at": "2026-12-15T10:30:00+06:00",
   "date_label_bn": "১৫ ডিসেম্বর ২০২৬",
   "headline_bn": "ঢাবির সম্মানসূচক ডক্টরেট পেলেন মুইজ্জু",
@@ -12,9 +12,12 @@
     "https://www.thedailystar.net/news/news/du-honours-maldivian-president-muizzu-honorary-doctorate-4361451"
   ],
   "photo": {
-    "url": "https://storage.googleapis.com/presidency.gov.mv/Photos/484005_0937e339-0_.jpeg",
-    "credit": "President's Office, Maldives",
-    "rights_status": "official press-release image; reuse permission/license not confirmed; render preview only, do not publish until rights are cleared"
+    "url": "https://commons.wikimedia.org/wiki/File:President_Dr._Mohamed_Muizzu.jpg",
+    "direct_download": "https://commons.wikimedia.org/wiki/Special:FilePath/President%20Dr.%20Mohamed%20Muizzu.jpg",
+    "credit": "The President's Office, Maldives",
+    "license": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "rights_status": "CC BY 4.0 license identified on Wikimedia Commons; attribution and license link included in Facebook caption."
   },
   "publishing": false
 }
