@@ -280,6 +280,14 @@ def main():
             f"{verify_response.text[:1000]}"
         )
     post_status = verify_response.json()
+    actual_page_id = str((post_status.get("from") or {}).get("id") or "")
+    expected_page_id = str(page_id)
+    if not actual_page_id or actual_page_id != expected_page_id:
+        raise RuntimeError(
+            "Facebook post publisher Page ID mismatch: "
+            f"expected Page ID {expected_page_id}, got {actual_page_id or 'missing'}. "
+            "The post was not verified as belonging to the configured Voxbd Page."
+        )
     if post_status.get("is_published") is False or post_status.get("is_hidden") is True:
         raise RuntimeError(f"Facebook created a post that is unpublished or hidden: {post_status}")
     if not post_status.get("permalink_url"):
